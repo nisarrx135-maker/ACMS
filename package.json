@@ -1,0 +1,13 @@
+{
+  "name": "acms-workspace",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "predev": "kill-port 5000 5173 5174",
+    "dev": "concurrently \"npm --prefix client run dev\" \"npm --prefix server run dev\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "kill-port": "^2.0.1"
+  }
+}

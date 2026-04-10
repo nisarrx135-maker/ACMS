@@ -1,11 +1,33 @@
 import mongoose from 'mongoose';
 
 const connectDB = async () => {
+  const primaryUri = process.env.MONGODB_URI;
+  const fallbackUri = process.env.MONGODB_URI_FALLBACK;
+
+  const connect = async (uri, label) => {
+    const conn = await mongoose.connect(uri, {
+      family: 4,
+      serverSelectionTimeoutMS: 10000,
+    });
+    console.log(`MongoDB Connected (${label}): ${conn.connection.host}`);
+    return conn;
+  };
+
   try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI);
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error(`Error: ${error.message}`);
+    return await connect(primaryUri, 'Atlas');
+  } catch (primaryError) {
+    console.error(`Atlas connection failed: ${primaryError.message}`);
+
+    // In development, fallback to local MongoDB
+    if (process.env.NODE_ENV !== 'production' && fallbackUri) {
+      try {
+        return await connect(fallbackUri, 'Local');
+      } catch (fallbackError) {
+        console.error(`Local MongoDB connection failed: ${fallbackError.message}`);
+      }
+    }
+
+    console.error('Database connection unavailable. Exiting.');
     process.exit(1);
   }
 };
