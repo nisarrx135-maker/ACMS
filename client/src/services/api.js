@@ -28,6 +28,7 @@ export const authAPI = {
   login: (credentials) => api.post('/auth/login', credentials),
   register: (userData) => api.post('/auth/register', userData),
   getMe: () => api.get('/auth/me'),
+  updateMe: (data) => api.put('/auth/me', data),
   updatePassword: (passwords) => api.put('/auth/updatepassword', passwords)
 };
 

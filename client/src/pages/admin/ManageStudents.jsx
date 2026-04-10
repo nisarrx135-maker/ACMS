@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
-import { userAPI, marksAPI, courseAPI } from '../../services/api';
+import { userAPI, marksAPI, courseAPI, departmentAPI } from '../../services/api';
 import { ArrowLeft, Search, Eye, Mail, Phone, Trash2, Edit3, GraduationCap, Plus } from 'lucide-react';
 import '../../styles/Management.css';
 
@@ -21,6 +21,7 @@ const ManageStudents = () => {
   const [updatingMark, setUpdatingMark] = useState(false);
   const [showAddMarkForm, setShowAddMarkForm] = useState(false);
   const [courses, setCourses] = useState([]);
+  const [departments, setDepartments] = useState([]);
   const [newMark, setNewMark] = useState({
     course: '',
     examType: '',
@@ -32,9 +33,22 @@ const ManageStudents = () => {
   const [addingMark, setAddingMark] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [showEditStudentModal, setShowEditStudentModal] = useState(false);
+  const [editingStudent, setEditingStudent] = useState(null);
+  const [savingStudent, setSavingStudent] = useState(false);
+  const [editStudentForm, setEditStudentForm] = useState({
+    name: '',
+    email: '',
+    studentId: '',
+    phone: '',
+    department: '',
+    semester: '',
+    isActive: true
+  });
 
   useEffect(() => {
     fetchStudents();
+    fetchDepartments();
   }, []);
 
   useEffect(() => {
@@ -52,6 +66,15 @@ const ManageStudents = () => {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchDepartments = async () => {
+    try {
+      const response = await departmentAPI.getAll();
+      setDepartments(response.data || []);
+    } catch (err) {
+      console.error('Failed to fetch departments', err);
     }
   };
 
@@ -77,6 +100,108 @@ const ManageStudents = () => {
   const closeStudentDetails = () => {
     setShowStudentDetails(false);
     setStudentDetails(null);
+  };
+
+  const openEditStudentModal = (student) => {
+    setEditingStudent(student);
+    setEditStudentForm({
+      name: student.name || '',
+      email: student.email || '',
+      studentId: student.studentId || '',
+      phone: student.phone || '',
+      department: student.department?._id || student.department || '',
+      semester: student.semester || '',
+      isActive: student.isActive !== false
+    });
+    setShowEditStudentModal(true);
+  };
+
+  const closeEditStudentModal = () => {
+    setShowEditStudentModal(false);
+    setEditingStudent(null);
+    setEditStudentForm({
+      name: '',
+      email: '',
+      studentId: '',
+      phone: '',
+      department: '',
+      semester: '',
+      isActive: true
+    });
+  };
+
+  const handleUpdateStudent = async (e) => {
+    e.preventDefault();
+
+    if (!editingStudent) return;
+
+    if (!editStudentForm.name.trim()) {
+      setError('Student name is required');
+      setTimeout(() => setError(''), 3000);
+      return;
+    }
+
+    if (!editStudentForm.email.trim()) {
+      setError('Student email is required');
+      setTimeout(() => setError(''), 3000);
+      return;
+    }
+
+    if (!editStudentForm.studentId.trim()) {
+      setError('Roll number is required');
+      setTimeout(() => setError(''), 3000);
+      return;
+    }
+
+    if (!editStudentForm.department) {
+      setError('Department is required');
+      setTimeout(() => setError(''), 3000);
+      return;
+    }
+
+    if (!editStudentForm.semester) {
+      setError('Semester is required');
+      setTimeout(() => setError(''), 3000);
+      return;
+    }
+
+    try {
+      setSavingStudent(true);
+
+      const payload = {
+        name: editStudentForm.name.trim(),
+        email: editStudentForm.email.trim(),
+        studentId: editStudentForm.studentId.trim(),
+        phone: editStudentForm.phone.trim(),
+        department: editStudentForm.department,
+        semester: Number(editStudentForm.semester),
+        isActive: editStudentForm.isActive,
+        role: 'student'
+      };
+
+      const response = await userAPI.update(editingStudent._id, payload);
+      const updatedStudent = response.data;
+
+      setStudents((prevStudents) =>
+        prevStudents.map((student) =>
+          student._id === editingStudent._id ? updatedStudent : student
+        )
+      );
+
+      if (studentDetails?._id === editingStudent._id) {
+        setStudentDetails(updatedStudent);
+      }
+
+      setSuccessMessage('Student updated successfully');
+      setTimeout(() => setSuccessMessage(''), 3000);
+      closeEditStudentModal();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update student');
+      setTimeout(() => setError(''), 3000);
+      console.error(err);
+    } finally {
+      setSavingStudent(false);
+    }
   };
 
   const handleDeleteStudent = async (studentId) => {
@@ -441,6 +566,26 @@ const ManageStudents = () => {
                             <GraduationCap size={18} />
                           </button>
                           <button
+                            onClick={() => openEditStudentModal(student)}
+                            title="Edit Student"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              padding: '0.5rem',
+                              backgroundColor: '#dcfce7',
+                              color: '#15803d',
+                              border: 'none',
+                              borderRadius: '4px',
+                              cursor: 'pointer',
+                              transition: 'background-color 0.2s'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bbf7d0'}
+                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#dcfce7'}
+                          >
+                            <Edit3 size={18} />
+                          </button>
+                          <button
                             onClick={() => handleDeleteStudent(student._id)}
                             title="Delete Student"
                             style={{
@@ -600,6 +745,24 @@ const ManageStudents = () => {
                 </button>
                 <button
                   onClick={() => {
+                    closeStudentDetails();
+                    openEditStudentModal(studentDetails);
+                  }}
+                  style={{
+                    padding: '0.75rem 1.5rem',
+                    backgroundColor: '#16a34a',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    fontSize: '0.9rem',
+                    fontWeight: '500'
+                  }}
+                >
+                  Edit Student
+                </button>
+                <button
+                  onClick={() => {
                     handleDeleteStudent(studentDetails._id);
                   }}
                   style={{
@@ -616,6 +779,227 @@ const ManageStudents = () => {
                   Delete Student
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Edit Student Modal */}
+        {showEditStudentModal && editingStudent && (
+          <div style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000
+          }}>
+            <div style={{
+              backgroundColor: 'white',
+              padding: '2rem',
+              borderRadius: '8px',
+              maxWidth: '650px',
+              width: '90%',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                <h2 style={{ margin: 0, color: '#1f2937' }}>Edit Student</h2>
+                <button
+                  onClick={closeEditStudentModal}
+                  disabled={savingStudent}
+                  style={{
+                    backgroundColor: 'transparent',
+                    border: 'none',
+                    fontSize: '1.5rem',
+                    cursor: savingStudent ? 'not-allowed' : 'pointer',
+                    color: '#666'
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+
+              <form onSubmit={handleUpdateStudent}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', fontWeight: '600', color: '#666' }}>
+                      Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      value={editStudentForm.name}
+                      onChange={(e) => setEditStudentForm({ ...editStudentForm, name: e.target.value })}
+                      required
+                      style={{
+                        width: '100%',
+                        padding: '0.75rem',
+                        border: '1px solid #ddd',
+                        borderRadius: '4px',
+                        fontSize: '0.9rem'
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', fontWeight: '600', color: '#666' }}>
+                      Email *
+                    </label>
+                    <input
+                      type="email"
+                      value={editStudentForm.email}
+                      onChange={(e) => setEditStudentForm({ ...editStudentForm, email: e.target.value })}
+                      required
+                      style={{
+                        width: '100%',
+                        padding: '0.75rem',
+                        border: '1px solid #ddd',
+                        borderRadius: '4px',
+                        fontSize: '0.9rem'
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', fontWeight: '600', color: '#666' }}>
+                      Roll Number *
+                    </label>
+                    <input
+                      type="text"
+                      value={editStudentForm.studentId}
+                      onChange={(e) => setEditStudentForm({ ...editStudentForm, studentId: e.target.value })}
+                      required
+                      style={{
+                        width: '100%',
+                        padding: '0.75rem',
+                        border: '1px solid #ddd',
+                        borderRadius: '4px',
+                        fontSize: '0.9rem'
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', fontWeight: '600', color: '#666' }}>
+                      Phone
+                    </label>
+                    <input
+                      type="text"
+                      value={editStudentForm.phone}
+                      onChange={(e) => setEditStudentForm({ ...editStudentForm, phone: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '0.75rem',
+                        border: '1px solid #ddd',
+                        borderRadius: '4px',
+                        fontSize: '0.9rem'
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', fontWeight: '600', color: '#666' }}>
+                      Department *
+                    </label>
+                    <select
+                      value={editStudentForm.department}
+                      onChange={(e) => setEditStudentForm({ ...editStudentForm, department: e.target.value })}
+                      required
+                      style={{
+                        width: '100%',
+                        padding: '0.75rem',
+                        border: '1px solid #ddd',
+                        borderRadius: '4px',
+                        fontSize: '0.9rem'
+                      }}
+                    >
+                      <option value="">Select Department</option>
+                      {departments.map((department) => (
+                        <option key={department._id} value={department._id}>
+                          {department.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', fontWeight: '600', color: '#666' }}>
+                      Semester *
+                    </label>
+                    <select
+                      value={editStudentForm.semester}
+                      onChange={(e) => setEditStudentForm({ ...editStudentForm, semester: e.target.value })}
+                      required
+                      style={{
+                        width: '100%',
+                        padding: '0.75rem',
+                        border: '1px solid #ddd',
+                        borderRadius: '4px',
+                        fontSize: '0.9rem'
+                      }}
+                    >
+                      <option value="">Select Semester</option>
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
+                        <option key={sem} value={sem}>Semester {sem}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', fontWeight: '600', color: '#666' }}>
+                      Status
+                    </label>
+                    <select
+                      value={editStudentForm.isActive ? 'active' : 'inactive'}
+                      onChange={(e) => setEditStudentForm({ ...editStudentForm, isActive: e.target.value === 'active' })}
+                      style={{
+                        width: '100%',
+                        padding: '0.75rem',
+                        border: '1px solid #ddd',
+                        borderRadius: '4px',
+                        fontSize: '0.9rem'
+                      }}
+                    >
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end', marginTop: '2rem' }}>
+                  <button
+                    type="button"
+                    onClick={closeEditStudentModal}
+                    disabled={savingStudent}
+                    style={{
+                      padding: '0.75rem 1.5rem',
+                      backgroundColor: '#e5e7eb',
+                      color: '#1f2937',
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: savingStudent ? 'not-allowed' : 'pointer',
+                      fontSize: '0.9rem',
+                      fontWeight: '500'
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingStudent}
+                    style={{
+                      padding: '0.75rem 1.5rem',
+                      backgroundColor: savingStudent ? '#9ca3af' : '#16a34a',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: savingStudent ? 'not-allowed' : 'pointer',
+                      fontSize: '0.9rem',
+                      fontWeight: '500'
+                    }}
+                  >
+                    {savingStudent ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
