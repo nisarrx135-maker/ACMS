@@ -1,12 +1,44 @@
 import Department from '../models/Department.js';
 import User from '../models/User.js';
 
+const defaultDepartments = [
+  {
+    name: 'Computer Science',
+    code: 'CS',
+    description: 'Department of Computer Science and Engineering'
+  },
+  {
+    name: 'Electronics',
+    code: 'ECE',
+    description: 'Department of Electronics and Communication Engineering'
+  },
+  {
+    name: 'Mechanical Engineering',
+    code: 'ME',
+    description: 'Department of Mechanical Engineering'
+  }
+];
+
 // @desc    Get all departments
 // @route   GET /api/departments
 // @access  Private
 export const getDepartments = async (req, res) => {
   try {
-    const departments = await Department.find().populate('hod', 'name email employeeId');
+    let departments = await Department.find().populate('hod', 'name email employeeId');
+
+    // Keep registration usable on new deployments with an empty database.
+    if (departments.length === 0 && process.env.AUTO_SEED_DEPARTMENTS !== 'false') {
+      try {
+        await Department.insertMany(defaultDepartments, { ordered: false });
+      } catch (seedError) {
+        // Ignore duplicates in case multiple requests try to seed at once.
+        if (seedError.code !== 11000) {
+          throw seedError;
+        }
+      }
+      departments = await Department.find().populate('hod', 'name email employeeId');
+    }
+
     res.json(departments);
   } catch (error) {
     res.status(500).json({ message: error.message });

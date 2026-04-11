@@ -18,6 +18,7 @@ const Register = () => {
     department: ''
   });
   const [error, setError] = useState('');
+  const [departmentError, setDepartmentError] = useState('');
   const [loading, setLoading] = useState(false);
   const [departments, setDepartments] = useState([]);
 
@@ -29,8 +30,11 @@ const Register = () => {
       try {
         const response = await departmentAPI.getAll();
         setDepartments(response.data || []);
+        setDepartmentError('');
       } catch (err) {
         console.error('Failed to fetch departments:', err);
+        const message = err.response?.data?.message || 'Unable to load departments. Please try again later.';
+        setDepartmentError(message);
       }
     };
     fetchDepartments();
@@ -156,14 +160,18 @@ const Register = () => {
                 value={formData.department}
                 onChange={handleChange}
                 required
+                disabled={departments.length === 0}
               >
-                <option value="">Select Department</option>
+                <option value="">
+                  {departments.length === 0 ? 'No departments available' : 'Select Department'}
+                </option>
                 {departments.map(dept => (
                   <option key={dept._id} value={dept._id}>
                     {dept.name} ({dept.code})
                   </option>
                 ))}
               </select>
+              {departmentError && <small className="error-message">{departmentError}</small>}
             </div>
           )}
 
